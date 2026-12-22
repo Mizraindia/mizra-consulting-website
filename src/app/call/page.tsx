@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import CallForm from './CallForm';
 import styles from './call.module.css';
 
@@ -20,16 +21,14 @@ export default function CallPage() {
       {/* This page stands alone: hide the site header, footer and floating contact button. */}
       <style>{HIDE_SITE_CHROME}</style>
       <div className={styles.main}>
-        <div className={styles.logo}>
-          <span className={styles.sun}>
-            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="14" r="6" fill="#ffb648" />
-              <path d="M2 20h20" stroke="#2d1268" strokeWidth="2.5" strokeLinecap="round" />
-              <path d="M14 6l4 4-4 4" stroke="#2d1268" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </span>
-          Mizra
-        </div>
+        <Image
+          src="/brand/mizra-logo-horizontal-dark.png"
+          alt="Mizra"
+          width={168}
+          height={38}
+          priority
+          className={styles.logo}
+        />
         <h1 className={styles.h1}>
           Tell us the problem. <span>We&apos;ll call you.</span>
         </h1>
