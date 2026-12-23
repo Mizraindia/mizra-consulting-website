@@ -81,3 +81,7 @@
 @media (max-width: 480px) {
   .form { grid-template-columns: 1fr; }
 }
+
+.phoneRow { display: flex; gap: 8px; }
+.phoneRow select { flex: 0 0 136px; min-width: 0; padding-left: 10px; padding-right: 4px; }
+.phoneRow input { flex: 1 1 auto; min-width: 0; }
