@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HoneypotField, useBotCheck, useFormTracking, useHydrated } from '@/components/LeadFormParts';
 import styles from './call.module.css';
 
@@ -27,13 +27,44 @@ const PROBLEMS = [
 const SORRY =
   "Sorry, we couldn't save this just now. Please try again in a minute, or email us at info@mizraconsulting.com.";
 
-function cleanMobile(value: string) {
-  return value.replace(/[\s-]/g, '').replace(/^(\+?91|0)/, '');
+type Country = 'IN' | 'AE' | 'OTHER';
+
+const COUNTRIES: { value: Country; label: string; placeholder: string }[] = [
+  { value: 'IN', label: 'India +91', placeholder: '10-digit mobile' },
+  { value: 'AE', label: 'UAE +971', placeholder: '5X XXX XXXX' },
+  { value: 'OTHER', label: 'Other', placeholder: 'With country code' },
+];
+
+// Returns the number in a clean form for the chosen country, or '' if it isn't valid.
+function cleanMobile(value: string, country: Country) {
+  const digits = value.replace(/[^\d+]/g, '');
+  if (country === 'IN') {
+    const m = digits.replace(/^(\+?91|0)/, '');
+    return /^[6-9]\d{9}$/.test(m) ? m : '';
+  }
+  if (country === 'AE') {
+    const m = digits.replace(/^(\+971|00971|971|0)/, '');
+    return /^5\d{8}$/.test(m) ? m : '';
+  }
+  const m = digits.replace(/^(\+|00)/, '');
+  return /^\d{7,15}$/.test(m) ? m : '';
+}
+
+function guessCountry(): Country {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone === 'Asia/Dubai') return 'AE';
+    if (zone === 'Asia/Kolkata' || zone === 'Asia/Calcutta') return 'IN';
+    return 'OTHER';
+  } catch {
+    return 'IN';
+  }
 }
 
 export default function CallForm() {
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
+  const [country, setCountry] = useState<Country>('IN');
   const [business, setBusiness] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
   const [paid, setPaid] = useState(false);
@@ -45,6 +76,10 @@ export default function CallForm() {
   const botCheck = useBotCheck();
   const tracking = useFormTracking('call');
 
+  useEffect(() => {
+    setCountry(guessCountry());
+  }, []);
+
   function toggle(problem: string) {
     tracking.onStart();
     setProblems((current) =>
@@ -54,9 +89,17 @@ export default function CallForm() {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const m = cleanMobile(mobile);
+    const m = cleanMobile(mobile, country);
     if (name.trim().length < 2) return setError('Please add your name.');
-    if (!/^[6-9]\d{9}$/.test(m)) return setError('Please enter a valid 10-digit mobile number.');
+    if (!m) {
+      return setError(
+        country === 'IN'
+          ? 'Please enter a valid 10-digit mobile number.'
+          : country === 'AE'
+            ? 'Please enter a valid UAE mobile number, like 50 123 4567.'
+            : 'Please enter your number with the country code.',
+      );
+    }
     if (!business) return setError('Please choose your business.');
     if (problems.length === 0) return setError('Please tap at least one problem.');
     if (!paid) return setError('Please tick the box to confirm you understand this is a paid service.');
@@ -75,6 +118,7 @@ export default function CallForm() {
         body: JSON.stringify({
           name: name.trim(),
           mobile: m,
+          country,
           business,
           problems,
           paid,
@@ -125,7 +169,7 @@ export default function CallForm() {
     <form className={styles.form} onSubmit={onSubmit} noValidate ref={tracking.ref}>
       <HoneypotField />
 
-      <label className={styles.label}>
+      <label className={`${styles.label} ${styles.full}`}>
         Your name
         <input
           id="call-name"
@@ -138,20 +182,37 @@ export default function CallForm() {
         />
       </label>
 
-      <label className={styles.label}>
+      <label className={`${styles.label} ${styles.full}`}>
         Mobile number
-        <input
-          id="call-mobile"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="10-digit mobile"
-          value={mobile}
-          onChange={(e) => {
-            tracking.onStart();
-            setMobile(e.target.value);
-          }}
-        />
+        <span className={styles.phoneRow}>
+          <select
+            id="call-country"
+            aria-label="Country code"
+            value={country}
+            onChange={(e) => {
+              tracking.onStart();
+              setCountry(e.target.value as Country);
+            }}
+          >
+            {COUNTRIES.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <input
+            id="call-mobile"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder={COUNTRIES.find((c) => c.value === country)?.placeholder}
+            value={mobile}
+            onChange={(e) => {
+              tracking.onStart();
+              setMobile(e.target.value);
+            }}
+          />
+        </span>
       </label>
 
       <label className={`${styles.label} ${styles.full}`}>
