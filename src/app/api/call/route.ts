@@ -57,7 +57,11 @@ export async function POST(request: NextRequest) {
   }
 
   const name = text(data.name, 80);
-  const mobile = text(data.mobile, 20).replace(/\D/g, '').slice(-10);
+  const country = data.country === 'AE' || data.country === 'OTHER' ? data.country : 'IN';
+  const mobile = text(data.mobile, 20).replace(/\D/g, '');
+  const validMobile =
+    country === 'IN' ? /^[6-9]\d{9}$/.test(mobile) : country === 'AE' ? /^5\d{8}$/.test(mobile) : /^\d{7,15}$/.test(mobile);
+  const fullMobile = country === 'IN' ? `+91 ${mobile}` : country === 'AE' ? `+971 ${mobile}` : `+${mobile}`;
   const business = text(data.business, 60);
   const problems = Array.isArray(data.problems)
     ? data.problems.filter((p): p is string => typeof p === 'string' && PROBLEMS.has(p))
@@ -65,7 +69,7 @@ export async function POST(request: NextRequest) {
 
   const fields: Record<string, string> = {};
   if (name.length < 2 || /(https?:\/\/|www\.)/i.test(name) || /[\r\n<>]/.test(name)) fields.name = 'Please enter your name.';
-  if (!/^[6-9]\d{9}$/.test(mobile)) fields.mobile = 'Please enter a valid 10-digit mobile number.';
+  if (!validMobile) fields.mobile = 'Please enter a valid mobile number.';
   if (!BUSINESSES.has(business)) fields.business = 'Please choose your business.';
   if (problems.length === 0) fields.problems = 'Please tap at least one problem.';
   if (data.paid !== true) fields.paid = 'Please confirm you understand this is a paid service.';
@@ -79,7 +83,8 @@ export async function POST(request: NextRequest) {
 
   const message = [
     'CALL-BACK REQUEST (video funnel /call)',
-    `Mobile: +91 ${mobile}`,
+    `Mobile: ${fullMobile}`,
+    `Country: ${country === 'AE' ? 'UAE' : country === 'IN' ? 'India' : 'Other'}`,
     `Business: ${business}`,
     `Problems: ${problems.join(', ')}`,
     'Ticked: understands this is a paid service (first call free).',
